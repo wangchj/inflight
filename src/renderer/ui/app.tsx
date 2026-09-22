@@ -11,7 +11,9 @@ import * as Persistence from 'renderer/utils/persistence';
 import Project from './project';
 import NoProject from './no-project';
 import { historySlice } from 'renderer/redux/history-slice';
+import { appStateSlice } from 'renderer/redux/app-state-slice';
 
+window.printAppState = () => console.log(JSON.stringify(store.getState().appState, null, 2));
 window.printWorkspace = () => console.log(JSON.stringify(store.getState().workspace, null, 2));
 window.printProject = () => console.log(JSON.stringify(store.getState().project, null, 2));
 window.printResults = () => console.log(JSON.stringify(store.getState().results, null, 2));
@@ -39,21 +41,31 @@ export function App() {
   const project = useSelector((state: RootState) => state.project);
 
   /**
-   * Loads workspace from disk.
+   * Loads app state from disk.
    */
-  async function openWorkspace() {
+  async function restoreAppState() {
     setLoading(true);
 
     try {
-      const workspace = await Persistence.openWorkspace();
-      const project = await Persistence.openProject(workspace?.projectPath);
-      const history = await Persistence.openHistory();
+      const appState = await window.bridge.openAppState();
 
-      if (project) {
-        dispatch(workspaceSlice.actions.setWorkspace(workspace));
-        dispatch(projectSlice.actions.setProject(project));
-        dispatch(historySlice.actions.setHistory(history));
-        Env.combine(project, workspace?.selectedVariants ?? {});
+      dispatch(appStateSlice.actions.setAppState(appState));
+
+      const projPath = appState?.projectPath;
+
+      if (projPath) {
+        const workspace = await Persistence.openWorkspace(projPath);
+        const project = await Persistence.openProject(projPath);
+        // const requestTree = isDirProj(project) ? await Persistence.openRequestTree(projPath) :
+        //   project.requestTree;
+        const history = await Persistence.openHistory();
+
+        if (project) {
+          dispatch(workspaceSlice.actions.setWorkspace(workspace));
+          dispatch(projectSlice.actions.setProject(project));
+          dispatch(historySlice.actions.setHistory(history));
+          Env.combine(project, workspace?.selectedVariants ?? {});
+        }
       }
     }
     catch (error) {
@@ -67,7 +79,7 @@ export function App() {
    * Inits the page.
    */
   useEffect(() => {
-    openWorkspace();
+    restoreAppState();
   }, []);
 
   if (loading) {

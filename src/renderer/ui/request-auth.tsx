@@ -1,9 +1,9 @@
 import { Select, Stack } from "@mantine/core";
-import { useDispatch } from "react-redux";
-import { workspaceSlice } from "renderer/redux/workspace-slice";
-import { saveWorkspaceDelay } from "renderer/utils/persistence";
+import { setAuthType, setAwsCredsSource } from "model/request";
 import { Auth, AwsSigv4Auth, AwsSigv4CliProfileAuth, AwsSigv4InlineAuth } from "types/auth";
 import Input from "./input";
+import { set } from 'renderer/utils/set';
+import { updateRequest } from "renderer/utils/update-request";
 
 const authTypeOptions = [
   { value: 'none', label: 'None' },
@@ -16,8 +16,6 @@ const credentialSourceOptions = [
 ];
 
 export default function RequestAuth({ auth }: { auth: Auth }) {
-  const dispatch = useDispatch();
-
   return (
     <Stack>
       <Select
@@ -26,8 +24,7 @@ export default function RequestAuth({ auth }: { auth: Auth }) {
         value={auth ? auth.type : 'none'}
         onChange={value => {
           if (value) {
-            dispatch(workspaceSlice.actions.setAuthType(value));
-            saveWorkspaceDelay();
+            updateRequest(setAuthType, value);
           }
         }}
       />
@@ -46,8 +43,6 @@ export default function RequestAuth({ auth }: { auth: Auth }) {
  * @return React elements.
  */
 function AwsAuthSigv4Form({ auth }: { auth: AwsSigv4Auth }) {
-  const dispatch = useDispatch();
-
   return (
     <Stack>
       <Select
@@ -56,8 +51,7 @@ function AwsAuthSigv4Form({ auth }: { auth: AwsSigv4Auth }) {
         value={auth.source}
         onChange={value => {
           if (value) {
-            dispatch(workspaceSlice.actions.setAwsCredsSource(value));
-            saveWorkspaceDelay();
+            updateRequest(setAwsCredsSource, value);
           }
         }}
       />
@@ -68,8 +62,7 @@ function AwsAuthSigv4Form({ auth }: { auth: AwsSigv4Auth }) {
           descr="The AWS CLI profile. If not specified, the default profile is used."
           value={(auth as AwsSigv4CliProfileAuth).profile}
           onChange={value => {
-            dispatch(workspaceSlice.actions.updateRequest({ path: 'auth.profile', value }));
-            saveWorkspaceDelay();
+            updateRequest(set, 'auth.profile', value);
           }}
         />
       )}
@@ -82,8 +75,7 @@ function AwsAuthSigv4Form({ auth }: { auth: AwsSigv4Auth }) {
         label="Region"
         value={auth.region}
         onChange={value => {
-          dispatch(workspaceSlice.actions.updateRequest({ path: 'auth.region', value }));
-          saveWorkspaceDelay();
+          updateRequest(set, 'auth.region', value);
         }}
       />
 
@@ -91,8 +83,7 @@ function AwsAuthSigv4Form({ auth }: { auth: AwsSigv4Auth }) {
         label="Service name"
         value={auth.service || ''}
         onChange={value => {
-            dispatch(workspaceSlice.actions.updateRequest({ path: 'auth.service', value }));
-            saveWorkspaceDelay();
+          updateRequest(set, 'auth.service', value);
         }}
       />
     </Stack>
@@ -105,16 +96,13 @@ function AwsAuthSigv4Form({ auth }: { auth: AwsSigv4Auth }) {
  * @param auth The auth settings model object.
  */
 function AwsAuthSigv4Inline({auth}: {auth: AwsSigv4InlineAuth}) {
-  const dispatch = useDispatch();
-
   return (
     <>
       <Input
           label="Access key"
           value={auth.accessKey ?? ''}
           onChange={value => {
-            dispatch(workspaceSlice.actions.updateRequest({ path: 'auth.accessKey', value }));
-            saveWorkspaceDelay();
+            updateRequest(set, 'auth.accessKey', value);
           }}
         />
 
@@ -122,8 +110,7 @@ function AwsAuthSigv4Inline({auth}: {auth: AwsSigv4InlineAuth}) {
           label="Secret key"
           value={auth.secretKey ?? ''}
           onChange={value => {
-            dispatch(workspaceSlice.actions.updateRequest({ path: 'auth.secretKey', value }));
-            saveWorkspaceDelay();
+            updateRequest(set, 'auth.secretKey', value);
           }}
         />
 
@@ -131,8 +118,7 @@ function AwsAuthSigv4Inline({auth}: {auth: AwsSigv4InlineAuth}) {
           label="Session token"
           value={auth.sessionToken ?? ''}
           onChange={value => {
-            dispatch(workspaceSlice.actions.updateRequest({ path: 'auth.sessionToken', value }));
-            saveWorkspaceDelay();
+            updateRequest(set, 'auth.sessionToken', value);
           }}
         />
     </>

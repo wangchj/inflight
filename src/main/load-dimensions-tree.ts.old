@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { Dimension } from 'types/dimension';
 import { Variant } from 'types/variant';
-import { compareChildren } from './load-requests-tree';
+import { compareChildren } from './load-requests-tree-fs';
 
 /**
  * Reads the filesystem to construct the dimensions.

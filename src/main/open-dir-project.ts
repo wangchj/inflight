@@ -1,24 +1,25 @@
 import fs from 'fs';
 import path from 'path';
-import { Project } from 'types/project';
-import { loadRequestsTree } from './load-requests-tree';
-import { loadDimensions } from './load-dimensions-tree';
+import { dimensionsToMemory } from './dimensions-to-memory';
+import { loadDimensions } from './load-dimensions';
+import { loadRequestTree } from './load-request-tree';
+import { makeRequestTree } from './make-request-tree';
+import { IdpProject } from 'types/idp-project';
 
 /**
  * Opens a directory based project.
  *
- * @param path The directory path of th project.
+ * @param projPath The directory path of th project.
  * @returns The project model object.
  */
-export function openDirProject(path: string) {
-  const project = openProjectFile(path);
-  const reqDesc = loadRequestsTree(path);
-  const dimDesc = loadDimensions(path);
+export function openDirProject(projPath: string) {
+  const project = openProjectFile(projPath);
 
   return {
-    ...project,
-    ...reqDesc,
-    ...dimDesc,
+    spec: project.spec,
+    name: project.name,
+    ...makeRequestTree(loadRequestTree(projPath)),
+    ...dimensionsToMemory(loadDimensions(projPath))
   };
 }
 
@@ -29,33 +30,27 @@ export function openDirProject(path: string) {
  * @return The project model object
  * @throws This function throws error if file can't be opened or parsed.
  */
-function openProjectFile(dirPath: string): Project {
+function openProjectFile(dirPath: string): IdpProject {
   /**
    * The file content.
    */
   let str: string;
 
   /**
-   * The project model object.
+   * The project object.
    */
-  let proj: Project;
+  let proj: IdpProject;
 
   try {
     str = fs.readFileSync(path.resolve(dirPath, 'project.json'), 'utf-8');
-  } catch (error) {
-    throw new Error(
-      'The selected location is not a valid project. Unable to open `project.json`.',
-      { cause: error }
-    );
+  } catch (error: any) {
+    throw new Error(`Unable to open \`project.json\`. ${error.message}`);
   }
 
   try {
     proj = JSON.parse(str);
-  } catch (error) {
-    throw new Error(
-      'The selected location is not a valid project. Unable to parse `project.json`.',
-      { cause: error }
-    );
+  } catch (error: any) {
+    throw new Error(`Unable to parse \`project.json\`. ${error.message}`);
   }
 
   validateProject(proj);
@@ -69,9 +64,9 @@ function openProjectFile(dirPath: string): Project {
  * @param proj The project to validate.
  * @throw This function throws error if the project is invalid.
  */
-function validateProject(proj: Project) {
+function validateProject(proj: IdpProject) {
   if (typeof proj !== 'object') {
-    throw new Error('Invalid project: `project.json` is not a valid object.');
+    throw new Error('Invalid project: `project.json` is not an object.');
   }
 
   validateSpec(proj);
@@ -83,7 +78,7 @@ function validateProject(proj: Project) {
  * @param proj The project to validate.
  * @throw This function throws error if the spec format is invalid.
  */
-function validateSpec(proj: Project) {
+function validateSpec(proj: IdpProject) {
   const spec = proj.spec;
   const pattern = /^inflight-idp-\d+.\d+$/;
   if (!spec || !pattern.test(spec)) {

@@ -23,7 +23,7 @@ export function DeleteModal() {
     switch (node.nodeProps.type) {
       case 'folder':
         const requestIds = getDescendantRequestIds(project, node.value);
-        requestIds.forEach(i => dispatch(workspaceSlice.actions.closeResource(i)));
+        requestIds.forEach(i => dispatch(workspaceSlice.actions.closeTab(i)));
         dispatch(projectSlice.actions.deleteFolder({
           id: node.value,
           parentId: node.nodeProps.parentId
@@ -31,7 +31,7 @@ export function DeleteModal() {
         break;
 
       case 'request':
-        dispatch(workspaceSlice.actions.closeResource(node.value));
+        dispatch(workspaceSlice.actions.closeTab(node.value));
         dispatch(projectSlice.actions.deleteRequest({
           id: node.value,
           parentId: node.nodeProps.parentId
@@ -40,14 +40,14 @@ export function DeleteModal() {
 
       case 'dimension':
         const variants = project.dimensions?.[node.value]?.variants ?? [];
-        variants.forEach(i => dispatch(workspaceSlice.actions.closeResource(i)));
+        variants.forEach(i => dispatch(workspaceSlice.actions.closeTab(i)));
         dispatch(projectSlice.actions.deleteDimension({dimId: node.value}));
         dispatch(workspaceSlice.actions.deleteSelectedVariant({dimId: node.value}));
         Env.combine(project, store.getState().workspace.selectedVariants);
         break;
 
       case 'variant':
-        dispatch(workspaceSlice.actions.closeResource(node.value));
+        dispatch(workspaceSlice.actions.closeTab(node.value));
         dispatch(projectSlice.actions.deleteVariant({
           id: node.value,
           dimId: node.nodeProps.parentId

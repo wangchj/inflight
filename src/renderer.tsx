@@ -29,22 +29,19 @@
 import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
 import { createTheme, Button, Input, MantineProvider, rem, Select } from '@mantine/core';
-import { notifications, Notifications } from '@mantine/notifications';
+import { Notifications } from '@mantine/notifications';
 import { loader } from '@monaco-editor/react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
-import { projectSlice } from 'renderer/redux/project-slice';
-import { workspaceSlice } from 'renderer/redux/workspace-slice';
-import { dispatch, store } from 'renderer/redux/store';
+import { store } from 'renderer/redux/store';
 import { App } from 'renderer/ui/app';
 import 'renderer/ui/app.css';
-import * as Env from "renderer/utils/env";
 import onCloseProject from 'renderer/utils/on-close-project';
 import onSave from 'renderer/utils/on-save';
-import * as Persistence from 'renderer/utils/persistence';
 import { Bridge } from 'types/bridge';
 import './preload-web';
 import { openProject } from 'renderer/utils/on-open-project-location';
+import { closeTab } from 'renderer/utils/close-tab';
 
 self.MonacoEnvironment = {
 	getWorkerUrl: function (moduleId, label) {
@@ -58,6 +55,7 @@ declare global {
   interface Window {
     bridge: Bridge;
     monaco: any;
+    printAppState: () => void;
     printWorkspace: () => void;
     printProject: () => void;
     printResults: () => void;
@@ -205,6 +203,5 @@ window.bridge.on('closeProjectMenuItemSelect', async (event: any) => {
  * Handles close tab event from app menu.
  */
 window.bridge.on('closeTabMenuItemSelect', (event: any) => {
-  dispatch(workspaceSlice.actions.closeResource());
-  Persistence.saveWorkspace();
+  closeTab();
 });

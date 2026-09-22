@@ -1,5 +1,6 @@
 import { TreeNodeData } from "@mantine/core";
 import { Project } from "types/project";
+import { Request } from "types/request";
 
 /**
  * Makes project tree data.
@@ -8,7 +9,7 @@ import { Project } from "types/project";
  * @param rootId The id of the root folder
  * @returns An array of TreeNodeData objects.
  */
-export default function makeTree(project: Project, rootId: string): TreeNodeData[] {
+export default function makeTree(project?: Project, rootId?: string): TreeNodeData[] {
   if (!project || !rootId) {
     return [];
   }
@@ -33,13 +34,9 @@ export default function makeTree(project: Project, rootId: string): TreeNodeData
 function makeFolderNode(project: Project, folderId: string, parentId: string): TreeNodeData {
   const folder = project.folders?.[folderId];
 
-  if (!folder) {
-    return;
-  }
-
   return {
     value: folderId,
-    label: folder.name,
+    label: folder ? folder.name : '(Folder not found)',
     children: makeTree(project, folderId),
     nodeProps: {
       type: 'folder',
@@ -57,15 +54,11 @@ function makeFolderNode(project: Project, folderId: string, parentId: string): T
  * @returns A request node or undefined.
  */
 function makeRequestNode(project: Project, requestId: string, parentId: string): TreeNodeData {
-  const request = project.requests?.[requestId];
-
-  if (!request) {
-    return;
-  }
+  const request = project.requests?.[requestId] as Request;
 
   return {
     value: requestId,
-    label: request.name || request.url,
+    label: request ? (request.name || request.url || 'New request') : "(Request not found)",
     nodeProps: {
       type: 'request',
       parentId,

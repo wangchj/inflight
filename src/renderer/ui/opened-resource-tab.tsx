@@ -7,20 +7,22 @@ import {
   attachClosestEdge,
   extractClosestEdge
 } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge';
+import { IconAlertCircle } from "@tabler/icons-react";
 import { useState } from "react";
 import { DropIndicator } from "@atlaskit/pragmatic-drag-and-drop-react-drop-indicator/box";
-import { CloseButton, Group, Tabs, Text } from "@mantine/core";
+import { CloseButton, Group, Loader, Tabs } from "@mantine/core";
 import { MouseEvent, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { resultsSlice } from 'renderer/redux/results-slice';
 import { workspaceSlice } from 'renderer/redux/workspace-slice';
-import { OpenedResource } from "types/opened-resource";
+import { OpenedTab } from "types/opened-tab";
 import MethodIcon from "./method-icon";
-import resultEditorPath from "renderer/utils/result-editor-path";
 import { IconCircleFilled, IconLayersSelected } from "@tabler/icons-react";
 import { RootState } from "renderer/redux/store";
-import { saveWorkspace, saveWorkspaceDelay } from "renderer/utils/persistence";
+import {
+  saveWorkspaceDelay
+} from "renderer/utils/persistence";
 import { Project } from "types/project";
+import { closeTab } from "renderer/utils/close-tab";
 
 type OpenedResourceTabProps = {
   index: number;
@@ -29,10 +31,10 @@ type OpenedResourceTabProps = {
 /**
  * The opened resource tab icon component.
  */
-function TabIcon({openedResource}: {openedResource: OpenedResource}) {
-  switch (openedResource.type) {
+function TabIcon({openedTab}: {openedTab: OpenedTab}) {
+  switch (openedTab.type) {
     case 'request':
-      return <MethodIcon method={ openedResource?.props?.request.method}/>
+      return <RequestTabIcon openedTab={openedTab}/>
 
     case 'variant':
       return <IconLayersSelected size="1em"/>
@@ -40,19 +42,35 @@ function TabIcon({openedResource}: {openedResource: OpenedResource}) {
 }
 
 /**
+ * Request tab icon component.
+ */
+function RequestTabIcon({openedTab}: {openedTab: OpenedTab}) {
+  const request = useSelector((state: RootState) => state.workspace.loadedRequests?.[openedTab.id]);
+  const error = useSelector((state: RootState) => state.workspace.loadErrors?.[openedTab.id]);
+
+  if (!request && !error) {
+    return <Loader size={14}/>
+  }
+
+  if (error) {
+    return <IconAlertCircle size={14} color="var(--mantine-color-red-7)"/>
+  }
+  return <MethodIcon method={request?.method}/>
+}
+
+/**
  * The opened resource tab label component.
  */
-function TabLabel({project, openedResource}: {project: Project, openedResource: OpenedResource}) {
+function TabLabel({project, openedTab}: {project: Project, openedTab: OpenedTab}) {
   let label;
 
-  switch (openedResource.type) {
+  switch (openedTab.type) {
     case 'request':
-      const request = openedResource.props.request;
-      label = request.name || request.url || 'New Request';
+      label = <RequestTabLabel openedTab={openedTab}/>
       break;
 
     case 'variant':
-      const variant = project.variants[openedResource.id];
+      const variant = project.variants?.[openedTab.id];
       label = variant?.name || '';
       break;
   }
@@ -66,13 +84,30 @@ function TabLabel({project, openedResource}: {project: Project, openedResource: 
 }
 
 /**
+ * Request tab label text component.
+ */
+function RequestTabLabel({openedTab}: {openedTab: OpenedTab}) {
+  const request = useSelector((state: RootState) => state.workspace.loadedRequests?.[openedTab.id]);
+  const error = useSelector((state: RootState) => state.workspace.loadErrors?.[openedTab.id]);
+
+  if (!request && !error) {
+    return <>Loading ...</>
+  }
+
+  if (error) {
+    return <>Uh oh</>
+  }
+
+  return <>{request?.name || request?.url || 'New Request'}</>
+}
+
+/**
  * Renders opened resource tab.
  */
 export default function OpenedResourceTab({index} : OpenedResourceTabProps) {
   const project = useSelector((state: RootState) => state.project);
-  const workspace = useSelector((state: RootState) => state.workspace);
+  const openedTab = useSelector((state: RootState) => state.workspace.openedTabs?.[index]);
   const dispatch = useDispatch();
-  const openedResource = workspace.openedResources[index];
   const ref = useRef(null);
   const [dragEdge, setDragEdge] = useState(null);
 
@@ -192,10 +227,14 @@ export default function OpenedResourceTab({index} : OpenedResourceTabProps) {
     );
   }, [index]);
 
+  if (!openedTab) {
+    return;
+  }
+
   return (
     <Tabs.Tab
-      key={openedResource.id}
-      value={openedResource.id}
+      key={openedTab.id}
+      value={openedTab.id}
       ref={ref}
       component="div"
     >
@@ -209,8 +248,8 @@ export default function OpenedResourceTab({index} : OpenedResourceTabProps) {
             overflow: 'hidden'
           }}
         >
-          <TabIcon openedResource={openedResource}/>
-          <TabLabel project={project} openedResource={openedResource}/>
+          <TabIcon openedTab={openedTab}/>
+          <TabLabel project={project} openedTab={openedTab}/>
         </Group>
 
         <div
@@ -223,29 +262,16 @@ export default function OpenedResourceTab({index} : OpenedResourceTabProps) {
             flex: '0 0 auto',
           }}
         >
-          {openedResource.dirty &&
+          {openedTab.dirty &&
             <IconCircleFilled className="dot" size="0.75em" color="gray" opacity={0.4}/>
           }
 
           <CloseButton
             size="sm"
             m={0}
-            onClick={(event: MouseEvent) => {
+            onClick={async (event: MouseEvent) => {
               event.stopPropagation();
-
-              // Look for Monaco model
-              const model = window.monaco?.editor?.getModels()?.find(
-                (m: any) => m._associatedResource.path === resultEditorPath(openedResource.id)
-              );
-
-              // Dispose Monaco model if exists.
-              if (model) {
-                model.dispose();
-              }
-
-              dispatch(resultsSlice.actions.deleteResult(openedResource.id));
-              dispatch(workspaceSlice.actions.closeResource(index));
-              saveWorkspace();
+              closeTab(index);
             }}
           />
         </div>

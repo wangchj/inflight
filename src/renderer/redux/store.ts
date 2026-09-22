@@ -1,4 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
+import appStateSlice from './app-state-slice';
 import historySlice from './history-slice';
 import workspaceSlice from './workspace-slice';
 import projectSlice from './project-slice';
@@ -7,6 +8,7 @@ import uiSlice from './ui-slice';
 
 export const store = configureStore({
   reducer: {
+    appState: appStateSlice,
     workspace: workspaceSlice,
     project: projectSlice,
     results: resultsSlice,

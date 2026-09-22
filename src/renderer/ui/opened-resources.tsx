@@ -2,34 +2,34 @@ import { Button, Tabs } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from "react-redux";
-import { RootState } from 'renderer/redux/store';
+import { RootState, store } from 'renderer/redux/store';
 import { workspaceSlice } from 'renderer/redux/workspace-slice';
 import { saveWorkspaceDelay } from 'renderer/utils/persistence';
 import RequestForm from './request-form';
 import OpenedResourceTab from './opened-resource-tab';
 import Variant from './variant';
-import { OpenedResource } from 'types/opened-resource';
+import { OpenedTab } from 'types/opened-tab';
 import './major-tabs.css';
 
 /**
  * Opened resource content component props.
  */
-type OpenedResourceContentProps = {openedResource: OpenedResource};
+type OpenedResourceContentProps = {openedTab: OpenedTab, tabIndex: number};
 
 /**
  * The opened resource content component.
  */
-function OpenedResourceContent({openedResource}: OpenedResourceContentProps) {
-  if (!openedResource) {
+function OpenedResourceContent({openedTab, tabIndex}: OpenedResourceContentProps) {
+  if (!openedTab) {
     return;
   }
 
-  switch (openedResource.type) {
+  switch (openedTab.type) {
     case 'request':
-      return openedResource.props.request && <RequestForm openedResource={openedResource}/>;
+      return <RequestForm openedTab={openedTab} tabIndex={tabIndex}/>;
 
     case 'variant':
-      return <Variant openedResource={openedResource}/>;
+      return <Variant openedResource={openedTab}/>;
   }
 }
 
@@ -38,9 +38,10 @@ function OpenedResourceContent({openedResource}: OpenedResourceContentProps) {
  */
 export default function OpenedResources() {
   const dispatch = useDispatch();
-  const workspace = useSelector((state: RootState) => state.workspace);
-  const openedResources = workspace.openedResources;
-  const selectedId = openedResources?.[workspace.selectedResourceIndex]?.id;
+  const openedTabs = useSelector((state: RootState) => state.workspace.openedTabs);
+  const selectedIndex = useSelector((state: RootState) => state.workspace.selectedTabIndex ?? -1);
+  const workspace = store.getState().workspace;
+  const selectedId = workspace.openedTabs?.[selectedIndex]?.id;
   const tabsListRef = useRef<HTMLDivElement>(null);
 
   /**
@@ -76,7 +77,7 @@ export default function OpenedResources() {
     }
   }
 
-  return openedResources?.length ?
+  return openedTabs?.length ?
     (
       <Tabs
         variant="none"
@@ -107,9 +108,9 @@ export default function OpenedResources() {
           }}
         >
           {
-            openedResources.map((openedResource, index) => (
+            openedTabs.map((openedTab, index) => (
               <OpenedResourceTab
-                key={openedResource.id}
+                key={openedTab.id}
                 index={index}
               />
             ))
@@ -135,16 +136,16 @@ export default function OpenedResources() {
           </div>
         </Tabs.List>
 
-        {openedResources.map(openedResource => (
+        {openedTabs.map((openedTab, index) => (
           <Tabs.Panel
-            key={openedResource.id}
-            value={openedResource.id}
+            key={openedTab.id}
+            value={openedTab.id}
             style={{
               flex: 1,
               minHeight: 0,
             }}
           >
-            <OpenedResourceContent openedResource={openedResource}/>
+            <OpenedResourceContent openedTab={openedTab} tabIndex={index}/>
           </Tabs.Panel>
         ))}
       </Tabs>

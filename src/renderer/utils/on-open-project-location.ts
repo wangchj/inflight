@@ -16,16 +16,16 @@ export async function openProject(path: string) {
   }
 
   if (path.endsWith('/')) {
-    openDirProject(path);
+    // openDirProject(path);
   }
   else if (path.endsWith('.json')) {
     openFileProject(path);
   }
 }
 
-async function openDirProject(path: string) {
+// async function openDirProject(path: string) {
 
-}
+// }
 
 /**
  * Opens a file project.

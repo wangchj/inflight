@@ -1,11 +1,11 @@
-import { createSlice, nanoid } from '@reduxjs/toolkit';
+import { createSlice } from '@reduxjs/toolkit';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { set } from 'lodash';
 import { Workspace } from 'types/workspace';
 import { AwsSigv4Auth, AwsSigv4CliProfileAuth, AwsSigv4InlineAuth } from 'types/auth';
 import { Request } from 'types/request';
-import { OpenedResource } from 'types/opened-resource';
-import { OpenedRequest } from 'types/opened-request';
+import { OpenedTabType } from 'types/opened-tab';
+import { newId } from 'renderer/utils/new-id';
 
 const initialState: Workspace = {
   schemaVersion: '2.0',
@@ -45,134 +45,153 @@ export const workspaceSlice = createSlice({
      * @param action The action object.
      * @returns The new workspace object.
      */
-    setWorkspace(state, action: PayloadAction<Workspace>) {
+    setWorkspace(state, action: PayloadAction<Workspace | undefined>) {
+      if (!action.payload) {
+        return;
+      }
+
       return action.payload;
     },
 
     /**
-     * Adds a request to opened resources.
+     * Opens a tab with resource id.
      *
-     * @param state The workspace object.
-     * @param action The action object.
+     * @param state The state object.
+     * @param action The action that contains the resource id and type.
+     * @returns
      */
-    openRequest(state, action: PayloadAction<{id: string, folderId: string, request: Request}>) {
-      const {id, folderId, request} = action.payload;
+    openTab(state, action: PayloadAction<{id: string, type: OpenedTabType}>) {
+      const { id, type } = action.payload;
 
-      if (!id || !request) {
+      if (!id || !type) {
         return;
       }
 
-      const index = state.openedResources?.findIndex(openedResource => openedResource.id === id);
+      const index = state.openedTabs?.findIndex(openedTab => openedTab.id === id) ?? -1;
 
       if (index >= 0) {
-        state.selectedResourceIndex = index;
+        state.selectedTabIndex = index;
       }
       else {
-        if (!Array.isArray(state.openedResources)) {
-          state.openedResources = [];
+        if (!Array.isArray(state.openedTabs)) {
+          state.openedTabs = [];
         }
-        state.openedResources.push({
-          id: id,
-          type: 'request',
-          props: {
-            folderId,
-            request: JSON.parse(JSON.stringify(request)) // Deep copy
-          } as OpenedRequest
-        });
-
-        state.selectedResourceIndex = state.openedResources.length - 1;
+        state.openedTabs.push({ id, type });
+        state.selectedTabIndex = state.openedTabs.length - 1;
       }
     },
 
     /**
-     * Adds variant to opened resource list.
+     * Puts a loaded request.
      *
-     * @param state The workspace object.
-     * @param action The action object.
+     * @param state The state object.
+     * @param action The request id and request object to put.
      */
-    openVariant(state, action: PayloadAction<{id: string}>) {
-      const {id} = action.payload;
+    putLoadedRequest(state, action: PayloadAction<{id: string, request: Request}>) {
+      const {id, request} = action.payload;
 
       if (!id) {
         return;
       }
 
-      const index = state.openedResources?.findIndex(openedResource => openedResource.id === id);
-
-      if (index >= 0) {
-        state.selectedResourceIndex = index;
+      if (!state.loadedRequests || typeof state.loadedRequests !== 'object') {
+        state.loadedRequests = {};
       }
-      else {
-        if (!Array.isArray(state.openedResources)) {
-          state.openedResources = [];
-        }
 
-        state.openedResources.push({
-          id,
-          type: 'variant'
-        });
-
-        state.selectedResourceIndex = state.openedResources.length - 1;
-      }
+      state.loadedRequests[id] = request;
     },
 
     /**
-     * Adds a new request to open resources list.
+     * Puts load error.
+     * @param state The state object.
+     * @param action The resource id and error object.
+     */
+    putLoadError(state, action: PayloadAction<{id: string, error: Error}>) {
+      const {id, error} = action.payload;
+
+      if (!id || !error) {
+        return;
+      }
+
+      if (typeof state.loadErrors !== 'object') {
+        state.loadErrors = {};
+      }
+
+      state.loadErrors[id] = error;
+    },
+
+    /**
+     * Adds a new request to opened tabs.
      *
      * @param state The workspace object.
      * @param action Optional request object.
      */
     newRequest(state, action: PayloadAction<Request | undefined>) {
-      if (!Array.isArray(state.openedResources)) {
-        state.openedResources = [];
+      const payload = action?.payload;
+
+      if (!state.loadedRequests || typeof state.loadedRequests !== 'object') {
+        state.loadedRequests = {};
       }
 
-      state.openedResources.push({
-        id: nanoid(),
+      if (!Array.isArray(state.openedTabs)) {
+        state.openedTabs = [];
+      }
+
+      const id = newId();
+
+      state.loadedRequests[id] = (typeof payload === 'object' ?
+        JSON.parse(JSON.stringify(payload)) :
+        {
+          method: 'GET',
+          url: '',
+        }
+      );
+
+      state.openedTabs.push({
+        id,
         type: 'request',
-        props: {
-          request: typeof action?.payload === 'object' ?
-            JSON.parse(JSON.stringify(action.payload)) :
-            {
-              method: 'GET',
-              url: '',
-            }
-        } as OpenedRequest,
         dirty: true
       });
 
-      state.selectedResourceIndex = state.openedResources.length - 1;
+      state.selectedTabIndex = state.openedTabs.length - 1;
     },
 
     /**
-     * Closes an opened resource.
+     * Closes an opened tab.
      *
      * @param state The workspace state.
-     * @param action The action that contains the id of the resource to close.
+     * @param action The action that contains the id of the tab to close.
      */
-    closeResource(state, action: PayloadAction<number | string | undefined>) {
+    closeTab(state, action: PayloadAction<number | string | undefined>) {
       const payload = action.payload;
-      const index = payload === undefined ? state.selectedResourceIndex :
+      const index = payload === undefined ? state.selectedTabIndex ?? -1 :
         typeof payload === 'number' ? payload :
-        state.openedResources?.findIndex(r => r.id === payload);
+        state.openedTabs?.findIndex(r => r.id === payload) ?? -1;
+      const tab = state.openedTabs?.[index];
 
-      if (!Array.isArray(state.openedResources) ||
-          index < 0 ||
-          index > state.openedResources.length - 1)
-      {
-        return;
+      if (Array.isArray(state.openedTabs) && index >= 0 && index < state.openedTabs.length) {
+        state.openedTabs = state.openedTabs.filter((_, i) => i !== index);
+
+        if (state.openedTabs.length === 0) {
+          delete state.selectedTabIndex;
+        }
+        else if (state.selectedTabIndex === index) {
+          state.selectedTabIndex = (index === 0 ? 0 : index - 1);
+        }
+        else if (state.selectedTabIndex === undefined) {
+          state.selectedTabIndex = 0;
+        }
+        else if (state.selectedTabIndex > index) {
+          state.selectedTabIndex = state.selectedTabIndex - 1;
+        }
       }
 
-      state.openedResources = state.openedResources.filter((_, i) => i !== index);
+      if (state.loadedRequests && tab) {
+        delete state.loadedRequests[tab.id];
+      }
 
-      if (state.openedResources.length === 0) {
-        delete state.selectedResourceIndex;
-      }
-      else if (state.selectedResourceIndex === index) {
-        state.selectedResourceIndex = (index === 0 ? 0 : index - 1);
-      }
-      else if (state.selectedResourceIndex > index) {
-        state.selectedResourceIndex = state.selectedResourceIndex - 1;
+      if (state.loadErrors && tab) {
+        delete state.loadErrors[tab.id];
       }
     },
 
@@ -184,16 +203,19 @@ export const workspaceSlice = createSlice({
      * @param state The workspace object.
      * @param action The action with payload.
      */
-    updateRequest(state, action: PayloadAction<{path: string, value: any}>) {
-      const openedResource = state.openedResources?.[state.selectedResourceIndex];
+    // updateRequest(state, action: PayloadAction<{path: string, value: any}>) {
+    //   const {path, value} = action.payload;
+    //   const openedTab = state.openedTabs?.[state.selectedTabIndex ?? -1];
+    //   const id = openedTab?.id ?? '';
+    //   const request = state.loadedRequests?.[id];
 
-      if (openedResource && openedResource.type === 'request') {
-        const value = action.payload.value;
-        const path = `props.request.${action.payload.path}`;
-        set(openedResource, path, (typeof value !== 'string' || value) ? value : undefined);
-        openedResource.dirty = true;
-      }
-    },
+    //   if (!path || !openedTab || !request) {
+    //     return;
+    //   }
+
+    //   set (request, path, (typeof value !== 'string' || value) ? value : undefined);
+    //   openedTab.dirty = true;
+    // },
 
     /**
      * Sets the selected opened resource object.
@@ -201,18 +223,18 @@ export const workspaceSlice = createSlice({
      * @param state The workspace object.
      * @param action The payload is the object to use.
      */
-    setResource(state, action: PayloadAction<OpenedResource>) {
-      const index = state.selectedResourceIndex;
-      const openedResources = state.openedResources;
+    // setResource(state, action: PayloadAction<OpenedTab>) {
+    //   const index = state.selectedTabIndex;
+    //   const openedTabs = state.openedTabs;
 
-      if (!Array.isArray(openedResources) || typeof index !== 'number' || index < 0 ||
-        index > openedResources.length - 1)
-      {
-        return;
-      }
+    //   if (!Array.isArray(openedTabs) || typeof index !== 'number' || index < 0 ||
+    //     index > openedTabs.length - 1)
+    //   {
+    //     return;
+    //   }
 
-      openedResources[index] = action.payload;
-    },
+    //   openedTabs[index] = action.payload;
+    // },
 
     /**
      * Updates the dirty flag of the currently selected tab.
@@ -221,86 +243,15 @@ export const workspaceSlice = createSlice({
      * @param action Payload of true or false meaning dirty or not dirty.
      */
     setDirty(state, action: PayloadAction<boolean>) {
-      const openedResource = state.openedResources?.[state.selectedResourceIndex];
-      if (openedResource) {
+      const openedTab = state.openedTabs?.[state.selectedTabIndex ?? -1];
+      if (openedTab) {
         if (action.payload) {
-          openedResource.dirty = true;
+          openedTab.dirty = true;
         }
         else {
-          delete openedResource.dirty;
+          delete openedTab.dirty;
         }
       }
-    },
-
-    /**
-     * Sets auth type of selected request object.
-     *
-     * @param state The workspace object.
-     * @param action The action that contains the updated auth type.
-     */
-    setAuthType(state, action: PayloadAction<string>) {
-      const openedResource = state.openedResources?.[state.selectedResourceIndex];
-
-      if (!openedResource?.props?.request || openedResource.type !== 'request') {
-        return;
-      }
-
-      const request = openedResource.props.request;
-
-      switch (action.payload) {
-        case 'aws_sigv4':
-          request.auth = {
-            type: action.payload,
-            source: 'aws_cli_profile',
-            profile: 'default',
-          } as AwsSigv4Auth;
-          break;
-
-        default:
-          delete request.auth;
-      }
-
-      openedResource.dirty = true;
-    },
-
-    /**
-     * Sets the AWS auth credentials source of the selected request object.
-     *
-     * @param state The workspace object.
-     * @param action The credentials source type.
-     */
-    setAwsCredsSource(state, action: PayloadAction<string>) {
-      const openedResource = state.openedResources?.[state.selectedResourceIndex];
-
-      if (!openedResource?.props?.request || openedResource.type !== 'request') {
-        return;
-      }
-
-      const request = openedResource.props.request;
-      const auth = request.auth as AwsSigv4Auth;
-
-      switch (action.payload) {
-        case 'aws_cli_profile':
-          request.auth = {
-            type: 'aws_sigv4',
-            source: 'aws_cli_profile',
-            profile: 'default',
-            region: auth?.region,
-            service: auth?.service,
-          } as AwsSigv4CliProfileAuth;
-          break;
-
-        case 'inline':
-          request.auth = {
-            type: 'aws_sigv4',
-            source: 'inline',
-            region: auth?.region,
-            service: auth?.service,
-          } as AwsSigv4InlineAuth;
-          break;
-      }
-
-      openedResource.dirty = true;
     },
 
     /**
@@ -311,116 +262,16 @@ export const workspaceSlice = createSlice({
      */
     setSelectedTab(state, action: PayloadAction<number | string>) {
       const payload = action.payload;
-      const openedResources = state.openedResources;
-      const index = typeof payload === 'number' ? payload : openedResources?.findIndex(
+      const openedTabs = state.openedTabs ?? [];
+      const index = typeof payload === 'number' ? payload : openedTabs?.findIndex(
         item => item.id === payload
       ) ?? -1;
 
-      if (index < 0 || index > openedResources?.length || index === state.selectedResourceIndex) {
+      if (index < 0 || index > openedTabs?.length || index === state.selectedTabIndex) {
         return;
       }
 
-      state.selectedResourceIndex = index;
-    },
-
-    /**
-     * Adds a new empty request header to the selected request.
-     *
-     * @param state The workspace object.
-     */
-    addEmptyHeader(state) {
-      const openedResource = state.openedResources?.[state.selectedResourceIndex];
-
-      if (!openedResource?.props?.request || openedResource.type !== 'request') {
-        return;
-      }
-
-      const request = openedResource.props.request;
-
-      if (!request.headers) {
-        request.headers = [];
-      }
-
-      request.headers.push({key: '', value: '', enabled: true});
-
-      openedResource.dirty = true;
-    },
-
-    /**
-     * Updates header key.
-     *
-     * @param state The workspace object.
-     * @param action An action that contains the header index and the updated key.
-     */
-    updateHeaderKey(state, action: PayloadAction<{index: number, value: string}>) {
-      const openedResource = state.openedResources[state.selectedResourceIndex];
-
-      if (!openedResource?.props?.request || openedResource.type !== 'request') {
-        return;
-      }
-
-      const request = openedResource.props.request;
-      request.headers[action.payload.index].key = action.payload.value;
-      openedResource.dirty = true;
-    },
-
-    /**
-     * Updates header value.
-     *
-     * @param state The workspace object.
-     * @param action An action that contains the header index and the updated value.
-     */
-    updateHeaderValue(state, action: PayloadAction<{index: number, value: string}>) {
-      const openedResource = state.openedResources[state.selectedResourceIndex];
-
-      if (!openedResource?.props?.request || openedResource.type !== 'request') {
-        return;
-      }
-
-      const request = openedResource.props.request;
-      request.headers[action.payload.index].value = action.payload.value;
-      openedResource.dirty = true;
-    },
-
-    /**
-     * Toggles a request header on or off.
-     *
-     * @param state The workspace object.
-     * @param action An action that contains the header.
-     */
-    toggleHeader(state, action: PayloadAction<number>) {
-      const openedResource = state.openedResources[state.selectedResourceIndex];
-
-      if (!openedResource?.props?.request || openedResource.type !== 'request') {
-        return;
-      }
-
-      const request = openedResource.props.request;
-      request.headers[action.payload].enabled = !request.headers[action.payload].enabled;
-      openedResource.dirty = true;
-    },
-
-    /**
-     * Deletes a header from the currently selected request.
-     *
-     * @param state The workspace object.
-     * @param action Contains the index of the header.
-     */
-    deleteHeader(state, action: PayloadAction<number>) {
-      const openedResource = state.openedResources[state.selectedResourceIndex];
-
-      if (!openedResource?.props?.request || openedResource.type !== 'request') {
-        return;
-      }
-
-      const request = openedResource.props.request;
-      if (request.headers && request.headers[action.payload]) {
-        request.headers.splice(action.payload, 1);
-        if (request.headers.length === 0) {
-          delete request.headers;
-        }
-        openedResource.dirty = true;
-      }
+      state.selectedTabIndex = index;
     },
 
     /**
@@ -507,23 +358,24 @@ export const workspaceSlice = createSlice({
      */
     reorderResource(state, action: PayloadAction<{fromIndex: number, toIndex: number}>) {
       const {fromIndex, toIndex} = action.payload;
-      const openedResources = state.openedResources ?? [];
+      const openedTabs = state.openedTabs ?? [];
 
-      if (fromIndex === toIndex ||
-          fromIndex < 0 || fromIndex > openedResources.length - 1 ||
-          toIndex < 0 || toIndex > openedResources.length - 1)
+      if (!Array.isArray(state.openedTabs) ||
+          fromIndex === toIndex ||
+          fromIndex < 0 || fromIndex > openedTabs.length - 1 ||
+          toIndex < 0 || toIndex > openedTabs.length - 1)
       {
         return;
       }
 
       // Delete the item from the previous position
-      const res = state.openedResources.splice(fromIndex, 1);
+      const res = state.openedTabs.splice(fromIndex, 1);
 
       // Insert the item into the new position
-      state.openedResources.splice(toIndex, 0, res[0]);
+      state.openedTabs.splice(toIndex, 0, res[0]);
 
       // Adjust selectedIndex
-      state.selectedResourceIndex = toIndex;
+      state.selectedTabIndex = toIndex;
     },
 
     /**
@@ -534,13 +386,13 @@ export const workspaceSlice = createSlice({
      */
     renameResource(state, action: PayloadAction<{id: string, name: string}>) {
       const {id, name} = action.payload;
-      const res = state.openedResources?.find(r => r.id === id);
+      const request = state.loadedRequests?.[id];
 
-      if (!res || !name || res.type !== 'request') {
+      if (!request || !name) {
         return;
       }
 
-      res.props.request.name = name;
+      request.name = name;
     },
 
     /**

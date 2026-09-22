@@ -236,17 +236,11 @@ export default function TreeNode({ payload }: { payload: RenderTreeNodePayload }
   function onSelect(node: TreeNodeData) {
     switch (node.nodeProps?.type) {
       case 'request':
-        dispatch(workspaceSlice.actions.openRequest({
-          id: node.value,
-          folderId: node.nodeProps.parentId,
-          request: project.requests?.[node.value]
-        }));
+        dispatch(workspaceSlice.actions.openTab({ id: node.value, type: 'request' }));
         break;
 
       case 'variant':
-        dispatch(workspaceSlice.actions.openVariant({
-          id: node.value
-        }));
+        dispatch(workspaceSlice.actions.openTab({ id: node.value, type: 'variant' }));
         break;
 
       case 'historyEntry':

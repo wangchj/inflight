@@ -1,7 +1,8 @@
 import { OpenedResourceProps } from "types/opened-resource-props";
-import { OpenedResourceType } from "types/opened-resource-type";
 
-export interface OpenedResource {
+export type OpenedTabType = 'request' | 'variant';
+
+export interface OpenedTab {
   /**
    * The id of the opened resource within the project.
    */
@@ -10,12 +11,7 @@ export interface OpenedResource {
   /**
    * The type of the opened resource.
    */
-  type: OpenedResourceType;
-
-  /**
-   * The opened resource properties.
-   */
-  props?: OpenedResourceProps;
+  type: OpenedTabType;
 
   /**
    * Determines if the opened request has unsaved changes.

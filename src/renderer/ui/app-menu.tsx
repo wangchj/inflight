@@ -57,7 +57,7 @@ function FileMenu() {
             </Text>
           }
           onClick={() => {
-            dispatch(workspaceSlice.actions.closeResource())
+            dispatch(workspaceSlice.actions.closeTab())
             saveWorkspace()
           }}
         >

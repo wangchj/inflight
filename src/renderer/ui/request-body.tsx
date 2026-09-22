@@ -1,13 +1,11 @@
 import { Box, Select, Stack, useComputedColorScheme } from "@mantine/core";
-import { useDispatch } from "react-redux";
-import { workspaceSlice } from "renderer/redux/workspace-slice";
-import { saveWorkspaceDelay } from "renderer/utils/persistence";
 import Monaco from "./monaco";
 import { Request } from "types/request";
+import { set } from "renderer/utils/set";
+import { updateRequest } from "renderer/utils/update-request";
 
 export default function RequestBody({request}: {request: Request}) {
   const colorScheme = useComputedColorScheme('dark')
-  const dispatch = useDispatch();
 
   return (
     <Stack style={{width: '100%', height: '100%'}}>
@@ -24,8 +22,7 @@ export default function RequestBody({request}: {request: Request}) {
           defaultLanguage="json"
           value={request.body ?? ''}
           onChange={value => {
-            dispatch(workspaceSlice.actions.updateRequest({path: 'body', value}));
-            saveWorkspaceDelay();
+            updateRequest(set, 'body', value);
           }}
           options={{
             minimap: {enabled: false},

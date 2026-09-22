@@ -20,19 +20,20 @@ import Connection from './connection';
 
 export default function RequestOutput() {
   const workspace = useSelector((state: RootState) => state.workspace);
-  const openedRequest = (
+  const openedTab = (
     workspace &&
-    workspace.openedResources &&
-    workspace.selectedResourceIndex !== undefined
-   ) ? workspace.openedResources[workspace.selectedResourceIndex] : undefined;
-  const result = openedRequest?.id ?
-    useSelector((state: RootState) => state.results)[openedRequest.id] : undefined;
+    workspace.openedTabs &&
+    workspace.selectedTabIndex !== undefined
+   ) ? workspace.openedTabs[workspace.selectedTabIndex] : undefined;
+  const request = workspace.loadedRequests?.[openedTab?.id ?? -1];
+  const result = openedTab?.id ?
+    useSelector((state: RootState) => state.results)[openedTab.id] : undefined;
   const [selectedTab, setSelectedTab] = useState<string>(
-    openedRequest?.props?.request.method === 'HEAD' ? 'headers' : 'body'
+    request?.method === 'HEAD' ? 'headers' : 'body'
   );
   const [pretty, setPretty] = useState<boolean>(true);
 
-  if (!openedRequest || !result) {
+  if (!openedTab || !result) {
     return
   }
 
@@ -101,17 +102,17 @@ export default function RequestOutput() {
         </Box>
 
         <Tabs.Panel
-          key={`${openedRequest.id}_response_body`}
+          key={`${openedTab.id}_response_body`}
           value="body"
           style={{display: 'flex', flexGrow: 1, flexShrink: 1}}
         >
           <Box pt="md" style={{display: 'flex', flexGrow: 1, flexShrink: 1}}>
-            <ResultBody id={openedRequest.id} requestResult={result} pretty={pretty}/>
+            <ResultBody id={openedTab.id} requestResult={result} pretty={pretty}/>
           </Box>
         </Tabs.Panel>
 
         <Tabs.Panel
-          key={`${openedRequest.id}_result_headers`}
+          key={`${openedTab.id}_result_headers`}
           value="headers"
           style={{
             display: 'flex',
@@ -135,7 +136,7 @@ export default function RequestOutput() {
 
         {socket && (
           <Tabs.Panel
-            key={`${openedRequest.id}_network`}
+            key={`${openedTab.id}_network`}
             value="network"
             style={{flexGrow: 1}}
           >

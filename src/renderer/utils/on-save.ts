@@ -7,16 +7,17 @@ import * as Persistence from "renderer/utils/persistence";
 export default async function onSave() {
   const workspace = store.getState().workspace;
   const project = store.getState().project;
-  const openedResource = workspace?.openedResources?.[workspace?.selectedResourceIndex];
-  const request = openedResource?.props?.request;
+  const openedTab = workspace?.openedTabs?.[workspace?.selectedTabIndex ?? -1];
+  const requestId = openedTab?.id;
+  const request = requestId ? workspace.loadedRequests?.[requestId] : undefined;
 
-  if (!workspace || !project || !request) {
+  if (!workspace || !project || !openedTab || !requestId || !request) {
     return;
   }
 
-  if (openedResource.props.folderId) {
-    if (openedResource.dirty) {
-      dispatch(projectSlice.actions.setRequest({id: openedResource.id, request}));
+  if (project.requests?.[requestId]) {
+    if (openedTab.dirty) {
+      dispatch(projectSlice.actions.setRequest({id: openedTab.id, request}));
 
       try {
         await Persistence.saveProject();
@@ -29,6 +30,6 @@ export default async function onSave() {
     }
   }
   else {
-    openSaveRequestModal(openedResource);
+    openSaveRequestModal(openedTab);
   }
 }

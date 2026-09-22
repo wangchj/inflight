@@ -1,14 +1,17 @@
-import { Box, Button, Checkbox, Stack, Table, TextInput, Text } from "@mantine/core";
+import { Box, Button, Checkbox, Stack, Text } from "@mantine/core";
 import { IconTrash } from '@tabler/icons-react';
-import { useDispatch } from "react-redux";
-import { workspaceSlice } from "renderer/redux/workspace-slice";
-import { saveWorkspaceDelay } from "renderer/utils/persistence";
+import {
+  addEmptyHeader,
+  deleteHeader,
+  toggleHeader,
+  updateHeaderKey,
+  updateHeaderValue
+} from "model/request";
 import { Header } from "types/header";
 import Input from "./input";
+import { updateRequest } from "renderer/utils/update-request";
 
 export default function RequestHeaders({ headers }: { headers: Header[] }) {
-  const dispatch = useDispatch();
-
   return (
     <Stack gap="lg">
       {
@@ -38,28 +41,19 @@ export default function RequestHeaders({ headers }: { headers: Header[] }) {
                   <div className="cell fixed">
                     <Checkbox
                       checked={header.enabled}
-                      onChange={() => {
-                        dispatch(workspaceSlice.actions.toggleHeader(index));
-                        saveWorkspaceDelay();
-                      }}
+                      onChange={() => updateRequest(toggleHeader, index)}
                     />
                   </div>
                   <div className="cell" style={{ minWidth: '0px' }}>
                     <Input
                       value={header.key}
-                      onChange={value => {
-                        dispatch(workspaceSlice.actions.updateHeaderKey({index, value}));
-                        saveWorkspaceDelay();
-                      }}
+                      onChange={value => updateRequest(updateHeaderKey, index, value)}
                     />
                   </div>
                   <div className="cell" style={{ minWidth: '0px' }}>
                     <Input
                       value={header.value}
-                      onChange={value => {
-                        dispatch(workspaceSlice.actions.updateHeaderValue({index, value}));
-                        saveWorkspaceDelay();
-                      }}
+                      onChange={value => updateRequest(updateHeaderValue, index, value)}
                     />
                   </div>
                   <div className="cell fixed">
@@ -67,10 +61,7 @@ export default function RequestHeaders({ headers }: { headers: Header[] }) {
                       color="dark"
                       variant="transparent"
                       p={0}
-                      onClick={() => {
-                        dispatch(workspaceSlice.actions.deleteHeader(index));
-                        saveWorkspaceDelay();
-                      }}
+                      onClick={() => updateRequest(deleteHeader, index)}
                     >
                       <IconTrash />
                     </Button>
@@ -83,12 +74,7 @@ export default function RequestHeaders({ headers }: { headers: Header[] }) {
       }
 
       <Box>
-        <Button
-          onClick={() => {
-            dispatch(workspaceSlice.actions.addEmptyHeader());
-            saveWorkspaceDelay();
-          }}
-        >
+        <Button onClick={() => updateRequest(addEmptyHeader)}>
           Add header
         </Button>
       </Box>

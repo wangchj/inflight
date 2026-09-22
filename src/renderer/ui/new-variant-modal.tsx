@@ -28,7 +28,7 @@ export function NewVariantModal() {
     const id = nanoid();
     const parentId = ui.newVariantParentId;
     dispatch(projectSlice.actions.newVariant({id, name, parentId}));
-    dispatch(workspaceSlice.actions.openVariant({id}));
+    dispatch(workspaceSlice.actions.openTab({id, type: 'variant'}));
     dispatch(workspaceSlice.actions.expandTreeNode(parentId));
 
     try {

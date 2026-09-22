@@ -17,7 +17,7 @@ const colorMap = new Map([
 /**
  * Method icon component.
  */
-function MethodIcon({method}: {method: string}) {
+function MethodIcon({method}: {method?: string}) {
   if (!method) {
     method = '';
   }

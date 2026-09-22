@@ -5,9 +5,9 @@ import { projectSlice } from "renderer/redux/project-slice";
 import { RootState } from "renderer/redux/store";
 import * as Env from "renderer/utils/env";
 import * as Persistence from "renderer/utils/persistence";
-import { OpenedResource } from "types/opened-resource";
+import { OpenedTab } from "types/opened-tab";
 
-type VariantProps = {openedResource: OpenedResource};
+type VariantProps = {openedResource: OpenedTab};
 
 export default function Variant({openedResource}: VariantProps) {
   const workspace = useSelector((state: RootState) => state.workspace);
